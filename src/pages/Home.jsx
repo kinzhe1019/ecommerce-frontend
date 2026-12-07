@@ -1,3 +1,5 @@
+// useState = guardar el carret y si esta abierto o cerrado
+import { useState } from 'react'
 // Link = enlace de React Router (para el botón "Crear compte")
 import { Link } from 'react-router-dom'
 
@@ -53,6 +55,45 @@ const categories = [
 
 // Página principal: portada, ventajas, categorías y productos destacados
 function Home() {
+  // Carret: lista de productos añadidos, cada uno con su cantidad (quantity).
+  // Empieza vacio. Solo esta en el frontend (si recargas la pagina se vacia)
+  const [cart, setCart] = useState([])
+  // true = carret desplegado, false = carret cerrado
+  const [showCart, setShowCart] = useState(false)
+
+  // Añadir un producto al carret
+  function addToCart(product) {
+    // Miramos si el producto ya esta en el carret
+    const item = cart.find((item) => item.id === product.id)
+
+    if (item) {
+      // Ya esta: le sumamos 1 a la cantidad (sin pasar del stock)
+      if (item.quantity < product.stock) {
+        setCart(
+          cart.map((item) =>
+            item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
+          ),
+        )
+      }
+    } else {
+      // No esta: lo añadimos al final con cantidad 1
+      setCart([...cart, { ...product, quantity: 1 }])
+    }
+  }
+
+  // Quitar un producto del carret (nos quedamos con todos menos ese)
+  function removeFromCart(id) {
+    setCart(cart.filter((item) => item.id !== id))
+  }
+
+  // Contamos las unidades y el precio total recorriendo el carret
+  let totalItems = 0
+  let totalPrice = 0
+  for (const item of cart) {
+    totalItems = totalItems + item.quantity
+    totalPrice = totalPrice + item.price * item.quantity
+  }
+
   return (
     <>
       {/* 1. PORTADA: fondo oscuro con degradado (clase hero de index.css) */}
@@ -129,11 +170,69 @@ function Home() {
                     <span className="badge bg-secondary">Esgotat</span>
                   )}
                 </div>
+                {/* Boton para añadir al carret (desactivado si no hay stock) */}
+                <button
+                  className="btn btn-vm w-100 mt-3"
+                  onClick={() => addToCart(product)}
+                  disabled={product.stock === 0}
+                >
+                  Afegir al carret
+                </button>
               </div>
             </div>
           </div>
         ))}
       </div>
+
+      {/* 5. CARRET CERRADO: boton fijo abajo a la derecha con el numero de productos.
+          Al hacer clic se abre o se cierra (!showCart = lo contrario de lo que habia) */}
+      <button className="btn btn-vm btn-lg shadow cart-button" onClick={() => setShowCart(!showCart)}>
+        🛒 Carret ({totalItems})
+      </button>
+
+      {/* 6. CARRET DESPLEGADO: solo se pinta si showCart es true */}
+      {showCart && (
+        <div className="card shadow cart-panel">
+          <div className="card-header bg-vm-dark text-white d-flex justify-content-between align-items-center">
+            <span className="fw-bold">El meu carret</span>
+            <button className="btn-close btn-close-white" aria-label="Tancar" onClick={() => setShowCart(false)}></button>
+          </div>
+          <div className="card-body">
+            {/* Si el carret esta vacio sale un mensaje; si no, la lista y el total */}
+            {cart.length === 0 ? (
+              <p className="text-secondary mb-0">El carret esta buit.</p>
+            ) : (
+              <>
+                {/* Una fila por producto: nombre, cantidad x precio y boton para quitarlo */}
+                {cart.map((item) => (
+                  <div className="d-flex justify-content-between align-items-center border-bottom py-2" key={item.id}>
+                    <div>
+                      <div className="fw-bold">{item.name}</div>
+                      <small className="text-secondary">
+                        {item.quantity} x {item.price} €
+                      </small>
+                    </div>
+                    <button className="btn btn-sm btn-outline-danger" onClick={() => removeFromCart(item.id)}>
+                      Treure
+                    </button>
+                  </div>
+                ))}
+
+                {/* toFixed(2) = siempre 2 decimales */}
+                <div className="d-flex justify-content-between fw-bold fs-5 mt-3">
+                  <span>Total</span>
+                  <span className="text-vm-red">{totalPrice.toFixed(2)} €</span>
+                </div>
+
+                {/* Vaciar el carret = volver a la lista vacia */}
+                <button className="btn btn-outline-secondary btn-sm w-100 mt-3" onClick={() => setCart([])}>
+                  Buidar carret
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </>
   )
 }

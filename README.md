@@ -29,11 +29,13 @@ Para que funcionen el login y el registro, el backend tiene que estar arrancado 
 
 | Ruta | Archivo | Qué hace |
 |---|---|---|
-| `/` | `src/pages/Home.jsx` | Portada, ventajas, categorías y productos destacados |
+| `/` | `src/pages/Home.jsx` | Portada, ventajas, categorías, productos destacados y carrito |
 | `/login` | `src/pages/Login.jsx` | Inicio de sesión con `POST /api/users/login` |
 | `/register` | `src/pages/Register.jsx` | Registro con `POST /api/users/register` |
 
 Después del login o del registro, los tokens (`accessToken`, `refreshToken`) y el usuario se guardan en el `localStorage` del navegador, y el menú enseña el nombre y el botón **Sortir** (cerrar sesión).
+
+En la Home cada producto tiene el botón **Afegir al carret**. El carrito es un botón fijo abajo a la derecha con el número de productos; al pulsarlo se despliega con la lista, el total y los botones para quitar productos o vaciarlo. De momento solo está en el frontend (estado de React con `useState`): no se envía a la API y se vacía al recargar la página.
 
 ## Estructura
 

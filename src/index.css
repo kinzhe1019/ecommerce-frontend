@@ -88,3 +88,29 @@ h3,
 .product-card:hover {
   transform: translateY(-5px);
 }
+
+/* Carret cerrado: boton fijo abajo a la derecha (se queda ahi aunque bajes por la pagina) */
+.cart-button {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+}
+
+/* Carret desplegado: panel encima del boton. Si hay muchos productos sale una barra para bajar */
+.cart-panel {
+  position: fixed;
+  bottom: 85px;
+  right: 20px;
+  width: 340px;
+  max-width: calc(100% - 40px);
+  max-height: 70vh;
+  overflow-y: auto;
+  z-index: 1000;
+}
+
+/* Boton rojo desactivado (producto esgotat): gris para que se note que no se puede */
+.btn-vm:disabled {
+  background-color: #adb5bd;
+  color: white;
+}

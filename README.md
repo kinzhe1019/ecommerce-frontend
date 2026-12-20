@@ -23,7 +23,7 @@ Xinkai Zheng
 4. Arrancar en modo desarrollo: `npm run dev`
 5. Abrir `http://localhost:5173` en el navegador
 
-Para que funcionen el login y el registro, el backend tiene que estar arrancado en `http://localhost:3000` (con MongoDB encendido). La dirección de la API está en `src/api.js`.
+Para que funcionen los productos, el carrito, el login y el registro, el backend tiene que estar arrancado en `http://localhost:3000` (con MongoDB encendido). La dirección de la API está en `src/api.js`.
 
 ## Páginas
 
@@ -35,7 +35,7 @@ Para que funcionen el login y el registro, el backend tiene que estar arrancado 
 
 Después del login o del registro, los tokens (`accessToken`, `refreshToken`) y el usuario se guardan en el `localStorage` del navegador, y el menú enseña el nombre y el botón **Sortir** (cerrar sesión).
 
-En la Home cada producto tiene el botón **Afegir al carret**. El carrito es un botón fijo abajo a la derecha con el número de productos; al pulsarlo se despliega con la lista, el total y los botones para quitar productos o vaciarlo. De momento solo está en el frontend (estado de React con `useState`): no se envía a la API y se vacía al recargar la página.
+En la Home los productos vienen de la API (`GET /api/products`). Cada producto tiene el botón **Afegir al carret** y, si quedan 3 unidades o menos, el texto "Nomes en queden N!". El carrito es un botón fijo abajo a la derecha con el número de productos; al pulsarlo se despliega con la lista, el total y los botones para quitar productos o vaciarlo. Desde la sesión 12 el carrito se guarda en el backend (`/api/cart`, con el `accessToken`): hace falta hacer login, no se pierde al recargar y el backend comprueba el stock. Cada acción enseña un mensaje (añadido, sin stock, sesión caducada...).
 
 ## Estructura
 

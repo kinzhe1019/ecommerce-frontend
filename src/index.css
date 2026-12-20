@@ -114,3 +114,12 @@ h3,
   background-color: #adb5bd;
   color: white;
 }
+
+/* Mensaje (alert de Bootstrap) fijo arriba a la derecha, por encima de todo */
+.cart-message {
+  position: fixed;
+  top: 80px;
+  right: 20px;
+  max-width: calc(100% - 40px);
+  z-index: 1100;
+}

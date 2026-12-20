@@ -51,9 +51,10 @@ function App() {
       </nav>
 
       {/* Aquí React Router pone Home, Login o Register según la URL.
-          context: le pasamos setUser para que Login y Register puedan cambiar el usuario */}
+          context: le pasamos setUser para que Login y Register puedan cambiar el usuario,
+          y user para que la Home sepa quien ha entrado (para pedir su carret) */}
       <main className="container py-4">
-        <Outlet context={{ setUser }} />
+        <Outlet context={{ user, setUser }} />
       </main>
 
       {/* Pie de página */}

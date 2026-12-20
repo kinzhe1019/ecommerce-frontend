@@ -1,50 +1,14 @@
-// useState = guardar el carret y si esta abierto o cerrado
-import { useState } from 'react'
+// useState = guardar datos que cambian (productos, carret, mensaje...)
+// useEffect = ejecutar algo al abrir la pagina (pedir los productos y el carret a la API)
+import { useState, useEffect } from 'react'
 // Link = enlace de React Router (para el botón "Crear compte")
-import { Link } from 'react-router-dom'
+// useOutletContext = recibir lo que nos pasa App por el <Outlet /> (user)
+import { Link, useOutletContext } from 'react-router-dom'
+// La direccion de la API (http://localhost:3000/api)
+import API_URL from '../api.js'
 
-// Productos de ejemplo (de momento escritos aquí a mano).
-// Tienen los mismos campos que el modelo Product del backend: name, description, price, stock, image.
-// category es el nombre de su categoría. Más adelante los pediremos a la API (GET /api/products).
-// Las imágenes son de placehold.co: /tamaño/fondo/letra?text=...&font=... (colores de Valorant)
-const products = [
-  {
-    id: 1,
-    name: 'Dessuadora Jett',
-    category: 'Roba',
-    description: 'Dessuadora negra amb el logo de la Jett.',
-    price: 49.99,
-    stock: 10,
-    image: 'https://placehold.co/400x300/0f1923/ff4655?text=Dessuadora+Jett&font=oswald',
-  },
-  {
-    id: 2,
-    name: 'Samarreta Reyna',
-    category: 'Roba',
-    description: 'Samarreta de cotó amb la Reyna.',
-    price: 24.99,
-    stock: 25,
-    image: 'https://placehold.co/400x300/0f1923/ff4655?text=Samarreta+Reyna&font=oswald',
-  },
-  {
-    id: 3,
-    name: 'Alfombreta Spike',
-    category: 'Accessoris',
-    description: 'Alfombreta de ratolí XL amb la Spike.',
-    price: 19.99,
-    stock: 15,
-    image: 'https://placehold.co/400x300/0f1923/ff4655?text=Alfombreta+Spike&font=oswald',
-  },
-  {
-    id: 4,
-    name: 'Figura Sage',
-    category: 'Figures',
-    description: 'Figura de la Sage de 20 cm.',
-    price: 34.99,
-    stock: 0,
-    image: 'https://placehold.co/400x300/0f1923/ff4655?text=Figura+Sage&font=oswald',
-  },
-]
+// Los productos ya no estan escritos aqui: vienen de la API (GET /api/products)
+// y el carret tambien (rutas /api/cart del backend)
 
 // Las 3 categorías de la tienda (las mismas que en la colección categories)
 const categories = [
@@ -53,45 +17,136 @@ const categories = [
   { name: 'Figures', description: "Figures dels agents per decorar l'escriptori." },
 ]
 
+// Temporizador del mensaje (fuera de Home para que no se pierda cada vez que React pinta)
+let messageTimer = null
+
 // Página principal: portada, ventajas, categorías y productos destacados
 function Home() {
-  // Carret: lista de productos añadidos, cada uno con su cantidad (quantity).
-  // Empieza vacio. Solo esta en el frontend (si recargas la pagina se vacia)
-  const [cart, setCart] = useState([])
+  // user es de App: el usuario que ha hecho login (null = nadie)
+  const { user } = useOutletContext()
+  // Productos que nos da la API. Empieza vacio hasta que llega la respuesta
+  const [products, setProducts] = useState([])
+  // Carret que nos da la API: { products: [{ product, quantity }], total }
+  const [cart, setCart] = useState({ products: [], total: 0 })
   // true = carret desplegado, false = carret cerrado
   const [showCart, setShowCart] = useState(false)
+  // Mensaje para el usuario: { text, type } (type: success, warning o danger). null = ninguno
+  const [message, setMessage] = useState(null)
 
-  // Añadir un producto al carret
-  function addToCart(product) {
-    // Miramos si el producto ya esta en el carret
-    const item = cart.find((item) => item.id === product.id)
+  // Enseña un mensaje y lo quita a los 3 segundos.
+  // clearTimeout cancela el temporizador del mensaje anterior (si haces clic rapido,
+  // el temporizador viejo no borra el mensaje nuevo antes de tiempo)
+  function showMessage(text, type) {
+    clearTimeout(messageTimer)
+    setMessage({ text: text, type: type })
+    messageTimer = setTimeout(() => setMessage(null), 3000)
+  }
 
-    if (item) {
-      // Ya esta: le sumamos 1 a la cantidad (sin pasar del stock)
-      if (item.quantity < product.stock) {
-        setCart(
-          cart.map((item) =>
-            item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
-          ),
-        )
+  // Envia una peticion al carret de la API con el access token (Authorization: Bearer ...).
+  // Si va bien guarda el carret que devuelve la API y devuelve true.
+  // Si no, enseña el error (ej: no hay stock) y devuelve false
+  async function cartRequest(method, url, body) {
+    const token = localStorage.getItem('accessToken')
+    try {
+      const response = await fetch(API_URL + url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(body),
+      })
+      const result = await response.json()
+      if (result.success) {
+        setCart(result.data)
+        return true
       }
-    } else {
-      // No esta: lo añadimos al final con cantidad 1
-      setCart([...cart, { ...product, quantity: 1 }])
+      // 401 = el token no vale o ha caducado (el access token dura 15 minutos)
+      if (response.status === 401) {
+        showMessage('La sessio ha caducat. Surt i torna a fer login.', 'warning')
+      } else {
+        // El mensaje de la API, ej: "Nomes queden 2 unitats de Samarreta Phoenix i en vols 3"
+        showMessage(result.error.message, 'danger')
+      }
+    } catch (err) {
+      console.error(err)
+      showMessage("No s'ha pogut connectar amb el servidor", 'danger')
+    }
+    return false
+  }
+
+  // Al abrir la Home pedimos los productos a la API (GET /api/products, no hace falta token).
+  // El [] del final = solo se hace una vez
+  useEffect(() => {
+    async function loadProducts() {
+      try {
+        const response = await fetch(API_URL + '/products')
+        const result = await response.json()
+        if (result.success) {
+          setProducts(result.data)
+        }
+      } catch (err) {
+        // fetch falla si la API esta apagada
+        console.error(err)
+        setMessage({ text: "No s'han pogut carregar els productes", type: 'danger' })
+      }
+    }
+    loadProducts()
+  }, [])
+
+  // Cada vez que cambia el usuario (login o Sortir) pedimos su carret (GET /api/cart).
+  // Si no hay usuario, el carret se queda vacio. El [user] = se repite cuando cambia user
+  useEffect(() => {
+    async function loadCart() {
+      if (!user) {
+        setCart({ products: [], total: 0 })
+        return
+      }
+      try {
+        const response = await fetch(API_URL + '/cart', {
+          headers: { Authorization: 'Bearer ' + localStorage.getItem('accessToken') },
+        })
+        const result = await response.json()
+        if (result.success) {
+          setCart(result.data)
+        }
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    loadCart()
+  }, [user])
+
+  // Añadir un producto al carret. El backend mira si hay stock
+  async function addToCart(product) {
+    // Sin login no hay carret (cada usuario tiene el suyo en la base de datos)
+    if (!user) {
+      showMessage('Inicia sessio per afegir productes al carret', 'warning')
+      return
+    }
+    const ok = await cartRequest('POST', '/cart', { productId: product._id, quantity: 1 })
+    if (ok) {
+      showMessage(product.name + ' afegit al carret', 'success')
     }
   }
 
-  // Quitar un producto del carret (nos quedamos con todos menos ese)
-  function removeFromCart(id) {
-    setCart(cart.filter((item) => item.id !== id))
+  // Quitar un producto del carret
+  async function removeFromCart(item) {
+    const ok = await cartRequest('DELETE', '/cart/' + item.product._id)
+    if (ok) {
+      showMessage(item.product.name + ' tret del carret', 'success')
+    }
   }
 
-  // Contamos las unidades y el precio total recorriendo el carret
+  // Vaciar el carret
+  async function clearCart() {
+    const ok = await cartRequest('DELETE', '/cart')
+    if (ok) {
+      showMessage('Carret buidat', 'success')
+    }
+  }
+
+  // Contamos las unidades del carret (el total en euros ya lo calcula el backend)
   let totalItems = 0
-  let totalPrice = 0
-  for (const item of cart) {
+  for (const item of cart.products) {
     totalItems = totalItems + item.quantity
-    totalPrice = totalPrice + item.price * item.quantity
   }
 
   return (
@@ -149,16 +204,25 @@ function Home() {
 
       {/* 4. PRODUCTOS DESTACADOS: 1 columna en móvil, 2 en tablet y 4 en PC */}
       <h2 className="section-title mb-4" id="productes">Productes destacats</h2>
+      {/* Si todavia no hay productos (o la API esta apagada) sale este texto */}
+      {products.length === 0 && <p className="text-secondary">No hi ha productes per mostrar.</p>}
       <div className="row">
         {/* map: por cada producto del array creamos una tarjeta */}
         {products.map((product) => (
-          // key: React necesita un valor único en cada elemento de una lista
-          <div className="col-12 col-md-6 col-lg-3 mb-4" key={product.id}>
+          // key: React necesita un valor único en cada elemento de una lista (el _id de MongoDB)
+          <div className="col-12 col-md-6 col-lg-3 mb-4" key={product._id}>
             <div className="card product-card h-100 border-0 shadow-sm">
-              <img src={product.image} className="card-img-top" alt={product.name} />
+              {/* Si el producto no tiene imagen (||) ponemos una por defecto */}
+              <img
+                src={product.image || 'https://placehold.co/400x300/0f1923/ff4655?text=Valorant+Merch&font=oswald'}
+                className="card-img-top"
+                alt={product.name}
+              />
               {/* d-flex flex-column + mt-auto: el precio queda siempre abajo */}
               <div className="card-body d-flex flex-column">
-                <span className="badge bg-dark align-self-start mb-2">{product.category}</span>
+                {/* category viene de la API con populate: { _id, name, slug }.
+                    ?. = si no tiene categoria no da error, simplemente no sale nada */}
+                <span className="badge bg-dark align-self-start mb-2">{product.category?.name}</span>
                 <h5 className="card-title">{product.name}</h5>
                 <p className="card-text text-secondary">{product.description}</p>
                 <div className="d-flex justify-content-between align-items-center mt-auto">
@@ -170,6 +234,10 @@ function Home() {
                     <span className="badge bg-secondary">Esgotat</span>
                   )}
                 </div>
+                {/* Si quedan 3 unidades o menos (y no esta esgotat) avisamos con un texto */}
+                {product.stock > 0 && product.stock <= 3 && (
+                  <small className="text-danger fw-bold mt-2">Nomes en queden {product.stock}!</small>
+                )}
                 {/* Boton para añadir al carret (desactivado si no hay stock) */}
                 <button
                   className="btn btn-vm w-100 mt-3"
@@ -184,10 +252,14 @@ function Home() {
         ))}
       </div>
 
-      {/* 5. CARRET CERRADO: boton fijo abajo a la derecha con el numero de productos.
+      {/* MENSAJE: sale arriba a la derecha cuando hacemos algo (verde = bien, rojo = error).
+          La clase alert-success / alert-warning / alert-danger es de Bootstrap */}
+      {message && <div className={'alert alert-' + message.type + ' shadow cart-message'}>{message.text}</div>}
+
+      {/* 5. CARRET CERRADO: boton fijo abajo a la derecha con el numero de productos (badge de Bootstrap).
           Al hacer clic se abre o se cierra (!showCart = lo contrario de lo que habia) */}
       <button className="btn btn-vm btn-lg shadow cart-button" onClick={() => setShowCart(!showCart)}>
-        🛒 Carret ({totalItems})
+        🛒 Carret <span className="badge bg-light text-dark ms-1">{totalItems}</span>
       </button>
 
       {/* 6. CARRET DESPLEGADO: solo se pinta si showCart es true */}
@@ -199,33 +271,34 @@ function Home() {
           </div>
           <div className="card-body">
             {/* Si el carret esta vacio sale un mensaje; si no, la lista y el total */}
-            {cart.length === 0 ? (
+            {cart.products.length === 0 ? (
               <p className="text-secondary mb-0">El carret esta buit.</p>
             ) : (
               <>
-                {/* Una fila por producto: nombre, cantidad x precio y boton para quitarlo */}
-                {cart.map((item) => (
-                  <div className="d-flex justify-content-between align-items-center border-bottom py-2" key={item.id}>
+                {/* Una fila por producto: nombre, cantidad x precio y boton para quitarlo.
+                    item.product es el producto entero (el backend hace populate) */}
+                {cart.products.map((item) => (
+                  <div className="d-flex justify-content-between align-items-center border-bottom py-2" key={item.product._id}>
                     <div>
-                      <div className="fw-bold">{item.name}</div>
+                      <div className="fw-bold">{item.product.name}</div>
                       <small className="text-secondary">
-                        {item.quantity} x {item.price} €
+                        {item.quantity} x {item.product.price} €
                       </small>
                     </div>
-                    <button className="btn btn-sm btn-outline-danger" onClick={() => removeFromCart(item.id)}>
+                    <button className="btn btn-sm btn-outline-danger" onClick={() => removeFromCart(item)}>
                       Treure
                     </button>
                   </div>
                 ))}
 
-                {/* toFixed(2) = siempre 2 decimales */}
+                {/* El total lo calcula el backend. toFixed(2) = siempre 2 decimales */}
                 <div className="d-flex justify-content-between fw-bold fs-5 mt-3">
                   <span>Total</span>
-                  <span className="text-vm-red">{totalPrice.toFixed(2)} €</span>
+                  <span className="text-vm-red">{cart.total.toFixed(2)} €</span>
                 </div>
 
-                {/* Vaciar el carret = volver a la lista vacia */}
-                <button className="btn btn-outline-secondary btn-sm w-100 mt-3" onClick={() => setCart([])}>
+                {/* Vaciar el carret (DELETE /api/cart) */}
+                <button className="btn btn-outline-secondary btn-sm w-100 mt-3" onClick={clearCart}>
                   Buidar carret
                 </button>
               </>
